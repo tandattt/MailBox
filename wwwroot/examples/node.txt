@@ -1,0 +1,35 @@
+// Node.js 18+ — no dependencies
+const http = require('node:http');
+const crypto = require('node:crypto');
+const secret = process.env.MAILBOX_SIGNING_SECRET;
+if (!secret) throw new Error('Set MAILBOX_SIGNING_SECRET');
+
+http.createServer((req, res) => {
+  if (req.method !== 'POST' || req.url !== '/api/mail') {
+    res.writeHead(404).end(); return;
+  }
+  const chunks = [];
+  req.on('data', chunk => chunks.push(chunk));
+  req.on('end', () => {
+    const raw = Buffer.concat(chunks);
+    const timestamp = req.headers['x-mailbox-timestamp'] || '';
+    const signature = req.headers['x-mailbox-signature'] || '';
+    const unix = Number(timestamp);
+    if (!Number.isInteger(unix) || Math.abs(Date.now() / 1000 - unix) > 300) {
+      res.writeHead(401).end(); return;
+    }
+    const expected = crypto.createHmac('sha256', secret)
+      .update(timestamp + '.').update(raw).digest('hex');
+    if (!/^sha256=[a-f0-9]{64}$/.test(signature) ||
+        !crypto.timingSafeEqual(Buffer.from(expected, 'hex'),
+          Buffer.from(signature.slice(7), 'hex'))) {
+      res.writeHead(401).end(); return;
+    }
+    try {
+      const mail = JSON.parse(raw.toString('utf8'));
+      console.log(mail.from, mail.subject, mail.bodyText);
+      // TODO: extract fields from mail.bodyText.
+      res.writeHead(204).end();
+    } catch { res.writeHead(400).end(); }
+  });
+}).listen(3000);

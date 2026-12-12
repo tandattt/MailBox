@@ -1,0 +1,33 @@
+# Python — pip install flask
+import hashlib
+import hmac
+import os
+import time
+from flask import Flask, abort, request
+
+app = Flask(__name__)
+secret = os.environ['MAILBOX_SIGNING_SECRET'].encode()
+
+@app.post('/api/mail')
+def receive_mail():
+    raw = request.get_data()
+    timestamp = request.headers.get('X-Mailbox-Timestamp', '')
+    signature = request.headers.get('X-Mailbox-Signature', '')
+    try:
+        if abs(time.time() - int(timestamp)) > 300:
+            abort(401)
+    except ValueError:
+        abort(401)
+    expected = 'sha256=' + hmac.new(
+        secret, timestamp.encode() + b'.' + raw, hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        abort(401)
+    mail = request.get_json(silent=True)
+    if not isinstance(mail, dict):
+        abort(400)
+    print(mail.get('from'), mail.get('subject'), mail.get('bodyText'))
+    # TODO: extract fields from mail['bodyText'].
+    return '', 204
+
+app.run(port=3000)

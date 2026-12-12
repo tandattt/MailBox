@@ -1,0 +1,37 @@
+// C# — ASP.NET Core minimal API
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+var builder = WebApplication.CreateBuilder(args);
+var app = builder.Build();
+var secret = Environment.GetEnvironmentVariable("MAILBOX_SIGNING_SECRET")
+    ?? throw new InvalidOperationException("Set MAILBOX_SIGNING_SECRET");
+
+app.MapPost("/api/mail", async (HttpRequest request) =>
+{
+    using var reader = new StreamReader(request.Body, Encoding.UTF8);
+    var raw = await reader.ReadToEndAsync();
+    var timestamp = request.Headers["X-Mailbox-Timestamp"].ToString();
+    var signature = request.Headers["X-Mailbox-Signature"].ToString();
+    if (!long.TryParse(timestamp, out var unix) ||
+        Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - unix) > 300)
+        return Results.Unauthorized();
+    var expected = "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(
+        Encoding.UTF8.GetBytes(secret),
+        Encoding.UTF8.GetBytes(timestamp + "." + raw)));
+    if (!CryptographicOperations.FixedTimeEquals(
+        SHA256.HashData(Encoding.UTF8.GetBytes(expected)),
+        SHA256.HashData(Encoding.UTF8.GetBytes(signature))))
+        return Results.Unauthorized();
+    try
+    {
+        using var doc = JsonDocument.Parse(raw);
+        var mail = doc.RootElement;
+        Console.WriteLine(mail.GetProperty("from").GetString());
+        // TODO: extract fields from mail.GetProperty("bodyText").
+        return Results.NoContent();
+    }
+    catch (JsonException) { return Results.BadRequest(); }
+});
+app.Run();

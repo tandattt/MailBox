@@ -1,0 +1,38 @@
+@model Mailbox.ViewModels.LogIndexModel
+@{ ViewData["Title"] = "Log chi tiết"; }
+<div class="page-heading"><div><div class="eyebrow">OBSERVABILITY / LOGS</div><h1>Nhật ký hệ thống</h1><p>Theo dõi từng email, notification, webhook và lỗi xử lý.</p></div><a class="subtle-button" asp-controller="Home" asp-action="Index">← Dashboard</a></div>
+<form method="get" class="filter-bar" aria-label="Lọc và sắp xếp nhật ký">
+    <input type="email" name="sender" value="@Model.SenderFilter" placeholder="Lọc theo email người gửi" aria-label="Email người gửi" />
+    <select name="sort" aria-label="Sắp xếp thời gian">
+        <option value="newest" selected="@(Model.Sort == "newest")">Mới nhất trước</option>
+        <option value="oldest" selected="@(Model.Sort == "oldest")">Cũ nhất trước</option>
+    </select>
+    <button class="button secondary" type="submit">Áp dụng</button>
+    @if (!string.IsNullOrWhiteSpace(Model.SenderFilter)) { <a class="subtle-button" asp-action="Index" asp-route-sort="@Model.Sort">Xóa lọc</a> }
+</form>
+<section id="emails" class="panel section-panel">
+    <div class="section-head"><div><div class="panel-kicker">EMAIL</div><h2>Thư đã nhận <span class="count">@Model.TotalMessages</span></h2></div></div>
+    @if (Model.Messages.Count == 0) { <div class="empty-state">Không có email phù hợp.</div> }
+    else { <div class="table-wrap"><table><thead><tr><th>NGƯỜI GỬI</th><th>CHỦ ĐỀ</th><th>RULE KHỚP</th><th>THỜI GIAN</th><th></th></tr></thead><tbody>
+    @foreach (var item in Model.Messages) { <tr><td><strong>@(item.FromAddress ?? item.FromHeader)</strong></td><td>@item.Subject</td><td>@item.MatchedRuleCount</td><td>@item.ReceivedAtUtc.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</td><td><a class="subtle-button" asp-action="Email" asp-route-id="@item.Id">Chi tiết</a></td></tr> }
+    </tbody></table></div> }
+    <partial name="_Pager" model="@(new Mailbox.ViewModels.PagerModel { Page = Model.Page, TotalCount = Model.TotalMessages, PageParameter = "page", Anchor = "emails" })" />
+</section>
+<section id="deliveries" class="panel section-panel">
+    <div class="panel-kicker">WEBHOOK</div><h2>Lần gửi webhook <span class="count">@Model.TotalDeliveries</span></h2>
+    @if (Model.Deliveries.Count == 0) { <div class="empty-state">Chưa có lần gửi webhook.</div> }
+    else { <div class="table-wrap"><table><thead><tr><th>EVENT</th><th>NGƯỜI GỬI</th><th>TRẠNG THÁI</th><th>THỬ</th><th>THỜI GIAN</th><th></th></tr></thead><tbody>@foreach (var item in Model.Deliveries) { <tr><td>@item.EventId</td><td>@item.SenderEmail</td><td><span class="status-pill @item.Status">@item.Status</span></td><td>@item.AttemptCount</td><td>@item.CreatedAtUtc.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</td><td><a class="subtle-button" asp-action="Delivery" asp-route-id="@item.Id">Chi tiết</a></td></tr> }</tbody></table></div> }
+    <partial name="_Pager" model="@(new Mailbox.ViewModels.PagerModel { Page = Model.DeliveryPage, TotalCount = Model.TotalDeliveries, PageParameter = "deliveryPage", Anchor = "deliveries" })" />
+</section>
+<section id="notifications" class="panel section-panel">
+    <div class="panel-kicker">GMAIL PUSH</div><h2>Thông báo Gmail <span class="count">@Model.TotalNotifications</span></h2>
+    @if (Model.Notifications.Count == 0) { <div class="empty-state">Chưa có thông báo Gmail.</div> }
+    else { <div class="table-wrap"><table><thead><tr><th>PUB/SUB MESSAGE</th><th>HISTORY ID</th><th>TRẠNG THÁI</th><th>NHẬN LÚC</th><th></th></tr></thead><tbody>@foreach (var item in Model.Notifications) { <tr><td>@item.PubSubMessageId</td><td>@item.HistoryId</td><td>@item.Status</td><td>@item.ReceivedAtUtc.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</td><td><a class="subtle-button" asp-action="Notification" asp-route-id="@item.Id">Chi tiết</a></td></tr> }</tbody></table></div> }
+    <partial name="_Pager" model="@(new Mailbox.ViewModels.PagerModel { Page = Model.NotificationPage, TotalCount = Model.TotalNotifications, PageParameter = "notificationPage", Anchor = "notifications" })" />
+</section>
+<section id="events" class="panel section-panel">
+    <div class="panel-kicker">SYSTEM</div><h2>Sự kiện hệ thống <span class="count">@Model.TotalEvents</span></h2>
+    @if (Model.Events.Count == 0) { <div class="empty-state">Chưa có sự kiện hệ thống.</div> }
+    else { <div class="table-wrap"><table><thead><tr><th>LOẠI</th><th>MỨC</th><th>NỘI DUNG</th><th>THỜI GIAN</th><th>CHI TIẾT</th></tr></thead><tbody>@foreach (var item in Model.Events) { <tr><td>@item.Category</td><td>@item.Level</td><td>@item.Message</td><td>@item.OccurredAtUtc.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</td><td><details><summary>Xem</summary><pre class="log-pre">@item.DetailsJson</pre></details></td></tr> }</tbody></table></div> }
+    <partial name="_Pager" model="@(new Mailbox.ViewModels.PagerModel { Page = Model.EventPage, TotalCount = Model.TotalEvents, PageParameter = "eventPage", Anchor = "events" })" />
+</section>

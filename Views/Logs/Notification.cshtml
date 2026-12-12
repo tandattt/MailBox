@@ -1,0 +1,6 @@
+@model Mailbox.Data.Entities.GmailNotification
+@{ ViewData["Title"] = "Gmail push chi tiết"; }
+<div class="page-heading"><div><div class="eyebrow">GMAIL PUSH / @Model.PubSubMessageId</div><h1>Thông báo Gmail</h1><p>@Model.Subscription</p></div><a class="subtle-button" asp-action="Index">← Tất cả log</a></div>
+<div class="stat-grid"><div class="stat"><span>TRẠNG THÁI</span><strong class="stat-word">@Model.Status</strong></div><div class="stat"><span>HISTORY ID</span><strong class="stat-word">@Model.HistoryId</strong></div><div class="stat"><span>PUB/SUB DELIVERY</span><strong>@(Model.DeliveryAttempt?.ToString() ?? "—")</strong></div><div class="stat"><span>NHẬN LÚC</span><strong class="stat-word">@Model.ReceivedAtUtc.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</strong></div></div>
+@if (!string.IsNullOrEmpty(Model.LastError)) { <div class="alert alert-error">@Model.LastError</div> }
+<section class="panel section-panel"><div class="panel-kicker">RAW EVENT</div><h2>Pub/Sub payload</h2><pre class="log-pre">@Model.RawPayloadJson</pre></section>

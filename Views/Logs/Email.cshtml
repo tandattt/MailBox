@@ -1,0 +1,15 @@
+@model Mailbox.ViewModels.EmailDetailModel
+@{ ViewData["Title"] = "Email chi tiết"; var email = Model.Email; }
+<div class="page-heading"><div><div class="eyebrow">EMAIL / @email.GmailMessageId</div><h1>@email.Subject</h1><p>@email.FromHeader → @email.ToHeader</p></div><a class="subtle-button" asp-action="Index">← Tất cả log</a></div>
+<div class="stat-grid"><div class="stat"><span>NHẬN LÚC</span><strong class="stat-word">@email.ReceivedAtUtc.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</strong></div><div class="stat"><span>GHI LOG</span><strong class="stat-word">@email.LoggedAtUtc.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</strong></div><div class="stat"><span>RULE KHỚP</span><strong>@email.MatchedRuleCount</strong></div><div class="stat"><span>GMAIL HISTORY</span><strong class="stat-word">@email.GmailHistoryId</strong></div></div>
+<section class="panel section-panel"><div class="panel-kicker">BODY / TEXT</div><h2>Nội dung text</h2><pre class="log-pre">@email.BodyText</pre></section>
+<section class="panel section-panel"><div class="panel-kicker">BODY / HTML SOURCE</div><h2>Nội dung HTML</h2><pre class="log-pre">@email.BodyHtml</pre></section>
+<section class="panel section-panel"><div class="panel-kicker">METADATA</div><h2>Headers và labels</h2><div class="docs-grid"><pre class="log-pre">@email.HeadersJson</pre><pre class="log-pre">@email.LabelsJson</pre></div></section>
+<section class="panel section-panel"><div class="panel-kicker">GMAIL API</div><h2>Raw message JSON</h2><details><summary>Mở dữ liệu gốc</summary><pre class="log-pre">@email.RawGmailJson</pre></details></section>
+<section id="email-deliveries" class="panel section-panel">
+    <div class="panel-kicker">WEBHOOK</div><h2>Đã tạo @Model.TotalDeliveries lần gửi</h2>
+    <form method="get" class="filter-bar" aria-label="Sắp xếp webhook"><select name="sort" aria-label="Sắp xếp thời gian"><option value="newest" selected="@(Model.Sort == "newest")">Mới nhất trước</option><option value="oldest" selected="@(Model.Sort == "oldest")">Cũ nhất trước</option></select><button class="button secondary" type="submit">Áp dụng</button></form>
+    @if (Model.Deliveries.Count == 0) { <div class="empty-state">Email này chưa tạo lần gửi webhook nào.</div> }
+    else { <div class="table-wrap"><table><thead><tr><th>EVENT</th><th>TRẠNG THÁI</th><th>TẠO LÚC</th><th></th></tr></thead><tbody>@foreach (var item in Model.Deliveries) { <tr><td>@item.EventId</td><td><span class="status-pill @item.Status">@item.Status</span></td><td>@item.CreatedAtUtc.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</td><td><a class="subtle-button" asp-action="Delivery" asp-route-id="@item.Id">Chi tiết</a></td></tr> }</tbody></table></div> }
+    <partial name="_Pager" model="@(new Mailbox.ViewModels.PagerModel { Page = Model.Page, TotalCount = Model.TotalDeliveries, Anchor = "email-deliveries" })" />
+</section>

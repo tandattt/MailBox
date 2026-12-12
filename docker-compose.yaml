@@ -1,0 +1,23 @@
+services:
+  mailbox:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mailbox:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILBOX_PORT:-5010}:5010"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${MAILBOX_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS: http://+:5010
+      ConnectionStrings__Mailbox: "Host=${MAILBOX_DB_HOST:-host.docker.internal};Port=${MAILBOX_DB_PORT:-5432};Database=${MAILBOX_DB_NAME:-mailbox};Username=${MAILBOX_DB_USER:-admin};Password=${MAILBOX_DB_PASSWORD:?Set MAILBOX_DB_PASSWORD in .env or your environment}"
+    volumes:
+      - ./appsettings.json:/app/appsettings.json:ro
+      - ./appsettings.Development.json:/app/appsettings.Development.json:ro
+      - ./appsettings.Production.json:/app/appsettings.Production.json:ro
+      - mailbox-keys:/app/App_Data/keys
+
+volumes:
+  mailbox-keys:

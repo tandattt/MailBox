@@ -1,0 +1,29 @@
+@{ ViewData["Title"] = "Tích hợp webhook"; }
+<div class="page-heading">
+    <div><div class="eyebrow">MAILBOX / TÍCH HỢP</div><h1>Nhận dữ liệu từ Mailbox</h1><p>Endpoint của ứng dụng bạn nhận POST JSON mỗi khi có email khớp quy tắc. Trả mã 2xx khi xử lý xong.</p></div>
+    <a class="text-link" asp-controller="Home" asp-action="Index">← Về tổng quan</a>
+</div>
+<div class="integration-note"><strong>Hai URL khác nhau</strong><p><code>/gmail/push</code> là nơi Google Pub/Sub gọi vào Mailbox. “URL nhận webhook” trong quy tắc là nơi Mailbox gửi email sang ứng dụng của bạn. Đừng điền trang chủ Mailbox vào quy tắc.</p></div>
+<section class="workspace-section docs-panel">
+    <div class="section-head"><div><div class="panel-kicker">01 / MÃ NGUỒN</div><h2>Ví dụ nhận webhook</h2></div></div>
+    <p>Chọn ngôn ngữ và copy ví dụ hoàn chỉnh. Mỗi ví dụ đọc <code>bodyText</code> và kiểm tra chữ ký HMAC bằng secret của quy tắc.</p>
+    <div class="code-toolbar"><div class="code-tabs" role="tablist" aria-label="Ngôn ngữ lập trình"><button class="code-tab active" type="button" role="tab" aria-selected="true" data-language="node">Node.js</button><button class="code-tab" type="button" role="tab" aria-selected="false" data-language="python">Python</button><button class="code-tab" type="button" role="tab" aria-selected="false" data-language="php">PHP</button><button class="code-tab" type="button" role="tab" aria-selected="false" data-language="csharp">C#</button><button class="code-tab" type="button" role="tab" aria-selected="false" data-language="go">Go</button></div><button type="button" class="copy-code">Copy code</button></div>
+    <pre id="code-example" role="tabpanel"></pre>
+    <details class="payload-disclosure"><summary>Payload JSON mẫu <span aria-hidden="true">⌄</span></summary><div class="payload-head"><span>Ví dụ dữ liệu</span><button type="button" data-copy-target="payload-example">Copy JSON</button></div><pre id="payload-example">{
+  "eventId": "c33a...",
+  "messageId": "18f...",
+  "mailbox": "you@gmail.com",
+  "from": "notifications@example.com",
+  "to": "you@gmail.com",
+  "subject": "Your confirmation code",
+  "bodyText": "Your code is 123456",
+  "bodyHtml": "&lt;p&gt;Your code is 123456&lt;/p&gt;",
+  "receivedAtUtc": "2026-11-15T08:00:00Z",
+  "isTest": false
+}</pre></details>
+    <div class="signature-note">Dùng <code>X-Mailbox-Signature</code> để xác minh HMAC-SHA256 của <code>timestamp + "." + raw JSON body</code>. Dùng <code>X-Mailbox-Event-Id</code> để bỏ qua sự kiện gửi lại. Trả lỗi khác 2xx khi muốn Mailbox thử lại.</div>
+</section>
+<section class="workspace-section prompt-section">
+    <div><div class="panel-kicker">02 / HỖ TRỢ AI</div><h2>Nhờ AI viết bộ lọc email</h2><p>Nhập thông tin cần lấy từ nội dung thư. Nút bên dưới tạo prompt có sẵn định dạng payload và cách xác minh chữ ký.</p></div>
+    <div class="prompt-form"><label for="extract-fields">Thông tin cần trích xuất</label><textarea id="extract-fields" rows="3" placeholder="Ví dụ: mã OTP 6 số, mã đơn hàng, tổng tiền"></textarea><button type="button" id="copy-prompt" class="button primary">Copy AI prompt ↗</button></div>
+</section>

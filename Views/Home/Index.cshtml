@@ -1,0 +1,110 @@
+@model Mailbox.ViewModels.DashboardModel
+@{
+    ViewData["Title"] = "Tổng quan";
+    var watchActive = Model.GmailConfigured && Model.Mailbox?.WatchExpiresUtc > DateTimeOffset.UtcNow;
+    var lastNotification = Model.RecentNotifications.FirstOrDefault();
+}
+<div class="page-heading">
+    <div><div class="eyebrow">MAILBOX / TỔNG QUAN</div><h1>Email đến, webhook đi.</h1><p>Chọn người gửi và nơi nhận dữ liệu. Email phù hợp sẽ được chuyển thành một yêu cầu POST.</p></div>
+    <a class="text-link" asp-controller="Logs" asp-action="Index">Xem nhật ký ↗</a>
+</div>
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-error" role="alert">@error</div> }
+@if (!Model.GmailConfigured) { <div class="alert alert-error" role="alert">Cấu hình Gmail chưa đầy đủ trong <code>appsettings.json</code>. Quy tắc vẫn có thể gửi thử, nhưng chưa nhận được email thật.</div> }
+
+<section class="connection-panel" aria-labelledby="connection-title">
+    <div class="connection-main">
+        <div class="connection-label">HỘP THƯ ĐANG THEO DÕI</div>
+        <h2 id="connection-title">@(string.IsNullOrWhiteSpace(Model.MailboxAddress) ? "Chưa cấu hình Gmail" : Model.MailboxAddress)</h2>
+        <div class="connection-status">
+            <span class="status-line"><span class="status-dot @(watchActive ? "is-on" : "")"></span>Gmail watch: @(watchActive ? "còn hiệu lực" : "chưa hoạt động")</span>
+            <span class="status-line"><span class="status-dot @(lastNotification is not null ? "is-on" : "")"></span>Pub/Sub: @(lastNotification is null ? "chưa ghi nhận thông báo" : $"nhận lúc {lastNotification.ReceivedAtUtc.ToLocalTime():HH:mm dd/MM}")</span>
+        </div>
+    </div>
+    <details class="setup-details">
+        <summary>Thiết lập Gmail → Mailbox <span aria-hidden="true">⌄</span></summary>
+        <div class="setup-content">
+            <p>Tạo subscription Push trên topic Gmail. Để payload ở dạng wrapped và trỏ endpoint về Mailbox.</p>
+            <dl><div><dt>Topic</dt><dd>@Model.TopicName</dd></div><div><dt>Subscription Mailbox</dt><dd>@Model.AllowedSubscription</dd></div><div><dt>Push endpoint</dt><dd><code>/gmail/push?token=••••••</code></dd></div></dl>
+            @if (!string.IsNullOrWhiteSpace(Model.VerificationToken)) { <button type="button" class="button secondary" data-copy-push-token="@Model.VerificationToken">Copy Push endpoint cho domain hiện tại</button> }
+            <p class="setup-note">Nếu WeSculpt vẫn nhận Gmail, tạo subscription thứ hai trên cùng topic và đổi <code>Gmail:AllowedSubscription</code> sang tên mới. URL webhook trong quy tắc bên dưới là địa chỉ <strong>ứng dụng của bạn nhận email</strong>.</p>
+        </div>
+    </details>
+</section>
+
+<div class="summary-line" aria-label="Thống kê">
+    <div><strong>@Model.RuleCount</strong><span>Quy tắc đang bật</span></div>
+    <div><strong>@Model.DeliveredCount</strong><span>Webhook đã gửi</span></div>
+    <div><strong>@Model.PendingCount</strong><span>Đang chờ gửi</span></div>
+</div>
+
+<form method="get" class="sort-bar" aria-label="Sắp xếp danh sách">
+    <label for="dashboard-sort">Sắp xếp</label>
+    <select id="dashboard-sort" name="sort">
+        <option value="newest" selected="@(Model.Sort == "newest")">Mới nhất trước</option>
+        <option value="oldest" selected="@(Model.Sort == "oldest")">Cũ nhất trước</option>
+    </select>
+    <button class="subtle-button" type="submit">Áp dụng</button>
+</form>
+
+<section class="workspace-section" id="rules" aria-labelledby="rules-title">
+    <div class="section-head"><div><div class="panel-kicker">01 / QUY TẮC CHUYỂN TIẾP</div><h2 id="rules-title">Người gửi và nơi nhận</h2></div><span class="section-caption">@Model.RuleTotal quy tắc</span></div>
+    <div class="rule-workspace">
+        <div class="rule-form-panel" id="new-rule">
+            <h3>Thêm quy tắc</h3><p>Chỉ email mới từ người gửi này được chuyển tới webhook bạn chọn.</p>
+            <form asp-controller="Rules" asp-action="Create" method="post" data-rule-form>
+                @Html.AntiForgeryToken()
+                <div class="field-group"><label for="sender">Email người gửi</label><input id="sender" name="SenderEmail" type="email" maxlength="320" placeholder="sender@example.com" autocomplete="off" required /><small>Địa chỉ trong trường From của email.</small></div>
+                <div class="field-group"><label for="webhook">URL nhận webhook</label><input id="webhook" name="WebhookUrl" type="url" maxlength="2048" placeholder="https://your-app.com/api/mail" autocomplete="off" required /><small>Endpoint của ứng dụng bạn, nhận POST JSON và trả mã 2xx.</small><span class="field-warning" data-webhook-warning role="alert" hidden></span></div>
+                <button class="button primary" type="submit">Tạo quy tắc <span aria-hidden="true">→</span></button>
+            </form>
+        </div>
+        <div class="rule-list-panel">
+            <div class="list-head"><strong>Quy tắc hiện có</strong><span>@Model.RuleTotal</span></div>
+            @if (Model.Rules.Count == 0) { <div class="empty-state"><strong>Chưa có quy tắc</strong><p>Điền email người gửi và URL nhận webhook ở bên trái để bắt đầu.</p></div> }
+            else {
+                <div class="rules-list">
+                @foreach (var rule in Model.Rules) {
+                    <article class="rule-row" data-rule-row>
+                        <div class="rule-main"><span class="status-dot @(rule.Enabled ? "is-on" : "")"></span><div><strong>@rule.SenderEmail</strong><span class="url-line">@rule.WebhookUrl</span><small>@(rule.Enabled ? "Đang bật" : "Đã tạm dừng")</small></div></div>
+                        <div class="rule-actions">
+                            <button type="button" class="subtle-button edit-rule-button" data-edit-rule aria-expanded="false" aria-controls="rule-edit-@rule.Id" aria-label="Sửa email và URL của @rule.SenderEmail" title="Sửa quy tắc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L9 17l-4 1 1-4Z"/></svg></button>
+                            <details class="action-menu"><summary class="subtle-button">Tùy chọn ⌄</summary><div class="action-menu-content">
+                                <button type="button" data-copy="@rule.SigningSecret">Copy signing secret</button>
+                                <form asp-controller="Rules" asp-action="Toggle" asp-route-id="@rule.Id" method="post">@Html.AntiForgeryToken()<button type="submit">@(rule.Enabled ? "Tạm dừng" : "Bật lại")</button></form>
+                                <form asp-controller="Rules" asp-action="Test" asp-route-id="@rule.Id" method="post">@Html.AntiForgeryToken()<button type="submit">Gửi thử</button></form>
+                                <form asp-controller="Rules" asp-action="Delete" asp-route-id="@rule.Id" method="post" data-confirm="Xóa quy tắc này?">@Html.AntiForgeryToken()<button class="danger" type="submit">Xóa quy tắc</button></form>
+                            </div></details>
+                        </div>
+                        <form id="rule-edit-@rule.Id" class="rule-edit-form" asp-controller="Rules" asp-action="Update" asp-route-id="@rule.Id" method="post" data-rule-form hidden>
+                            @Html.AntiForgeryToken()
+                            <div class="field-group"><label for="edit-sender-@rule.Id">Email người gửi</label><input id="edit-sender-@rule.Id" name="SenderEmail" type="email" maxlength="320" value="@rule.SenderEmail" required /></div>
+                            <div class="field-group"><label for="edit-webhook-@rule.Id">URL nhận webhook</label><input id="edit-webhook-@rule.Id" name="WebhookUrl" type="url" maxlength="2048" value="@rule.WebhookUrl" required /><span class="field-warning" data-webhook-warning role="alert" hidden></span></div>
+                            <p>Các lần gửi tiếp theo sẽ dùng URL mới. URL đã gọi trước đây vẫn được giữ trong log.</p>
+                            <div class="rule-edit-actions"><button type="button" class="subtle-button" data-cancel-edit>Hủy</button><button type="submit" class="button primary">Lưu thay đổi</button></div>
+                        </form>
+                    </article>
+                }
+                </div>
+            }
+            @await Html.PartialAsync("_Pager", new PagerModel { PageParameter = "rulePage", Anchor = "rules", Page = Model.RulePage, TotalCount = Model.RuleTotal })
+        </div>
+    </div>
+</section>
+
+<section class="workspace-section" id="activity" aria-labelledby="activity-title">
+    <div class="section-head"><div><div class="panel-kicker">02 / HOẠT ĐỘNG GẦN ĐÂY</div><h2 id="activity-title">Email và lần gửi</h2></div><a class="text-link" asp-controller="Logs" asp-action="Index">Tất cả nhật ký ↗</a></div>
+    <div class="activity-grid">
+        <div class="activity-panel" id="inbound-log"><div class="list-head"><strong>Email đã nhận</strong><span>@Model.MessageTotal tổng</span></div>
+            @if (Model.RecentMessages.Count == 0) { <div class="empty-state"><strong>Chưa nhận được email</strong><p>Kiểm tra Push endpoint phía trên, rồi gửi email mới để thử.</p></div> }
+            else { <ul class="activity-list">@foreach (var mail in Model.RecentMessages) { <li><a asp-controller="Logs" asp-action="Email" asp-route-id="@mail.Id"><span><strong>@(mail.FromAddress ?? mail.FromHeader)</strong><small>@(string.IsNullOrWhiteSpace(mail.Subject) ? "(Không có tiêu đề)" : mail.Subject)</small></span><span class="activity-meta">@mail.ReceivedAtUtc.ToLocalTime().ToString("HH:mm dd/MM") ↗</span></a></li> }</ul> }
+            @await Html.PartialAsync("_Pager", new PagerModel { PageParameter = "messagePage", Anchor = "inbound-log", Page = Model.MessagePage, TotalCount = Model.MessageTotal })
+        </div>
+        <div class="activity-panel" id="outbound-log"><div class="list-head"><strong>Webhook đã gửi</strong><span>@Model.DeliveryTotal tổng</span></div>
+            @if (Model.Deliveries.Count == 0) { <div class="empty-state"><strong>Chưa có lần gửi</strong><p>Dùng “Gửi thử” trên một quy tắc để kiểm tra URL.</p></div> }
+            else { <ul class="activity-list">@foreach (var item in Model.Deliveries) { <li><a asp-controller="Logs" asp-action="Delivery" asp-route-id="@item.Id"><span><strong>@item.SenderEmail</strong><small>@(item.EmailMessage?.Subject ?? (item.IsTest ? "Email thử" : item.EventId))</small></span><span class="activity-meta"><span class="status-pill @item.Status">@(item.Status == "delivered" ? "Đã gửi" : item.Status == "failed" ? "Thất bại" : item.Status == "cancelled" ? "Đã hủy" : "Đang chờ")</span> ↗</span></a></li> }</ul> }
+            @await Html.PartialAsync("_Pager", new PagerModel { PageParameter = "deliveryPage", Anchor = "outbound-log", Page = Model.DeliveryPage, TotalCount = Model.DeliveryTotal })
+        </div>
+    </div>
+</section>
+<div class="next-step"><div><strong>Viết endpoint nhận email?</strong><p>Xem payload, ví dụ Node.js / Python / PHP / C# / Go và prompt để AI tạo bộ lọc.</p></div><a class="button secondary" asp-controller="Home" asp-action="Integration">Mở hướng dẫn tích hợp ↗</a></div>

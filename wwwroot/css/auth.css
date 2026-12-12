@@ -1,0 +1,32 @@
+.login-shell { min-height: 100dvh; display: grid; grid-template-columns: 1fr 1fr; }
+.login-intro { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding: 45px 60px; background: #d8dfd5; overflow: hidden; }
+.login-intro > small { color: #69756d; font-size: 10px; }
+.login-story h1 { font-size: clamp(38px, 4vw, 58px); line-height: 1.15; letter-spacing: -.06em; margin: 38px 0 19px; }
+.login-story > p { color: #617165; font-size: 13px; max-width: 360px; line-height: 1.8; }
+.mail-art { height: 210px; position: relative; margin: 40px 0 0; }
+.art-sheet { position: absolute; left: calc(50% - 85px); top: 18px; width: 170px; height: 145px; display: grid; place-items: center; border: 1px solid #b6c4ac; border-radius: 9px; background: var(--surface); color: #718966; font-size: 44px; font-weight: 800; box-shadow: 0 8px 18px #233d2610; }
+.art-sheet:nth-child(1) { transform: translateX(-75px) rotate(-12deg); background: #cfddc8; }
+.art-sheet:nth-child(2) { transform: translateX(75px) rotate(12deg); background: #bfceb8; }
+.art-sheet:nth-child(3) { transform: rotate(-2deg); }
+.login-form-wrap { display: flex; align-items: center; justify-content: center; padding: 48px; }
+.login-card { width: min(100%, 355px); background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.login-card h2 { font-size: 28px; letter-spacing: -.04em; margin: 9px 0 6px; }
+.login-card > p { color: var(--muted); font-size: 12px; margin-bottom: 29px; }
+.login-card form { display: grid; gap: 6px; }
+.login-card label { font-size: 11px; font-weight: 600; }
+.login-card input { margin-bottom: 12px; min-height: 42px; }
+.login-card .full { width: 100%; justify-content: space-between; margin-top: 3px; }
+.login-foot { color: var(--muted); font-size: 10px; text-align: center; margin-top: 26px; padding-top: 0; border: 0; }
+.login-brand-mobile { display: none; }
+:root[data-theme="dark"] .login-intro { background: #292d2a; }
+:root[data-theme="dark"] .login-story > p, :root[data-theme="dark"] .login-intro > small { color: #b2bcb4; }
+:root[data-theme="dark"] .art-sheet { border-color: #59655b; background: #343d36; color: #b0c3b2; }
+:root[data-theme="dark"] .art-sheet:nth-child(1) { background: #3a423b; }
+:root[data-theme="dark"] .art-sheet:nth-child(2) { background: #4a554c; }
+@media (max-width: 767px) {
+    .login-shell { grid-template-columns: 1fr; }
+    .login-intro { display: none; }
+    .login-form-wrap { min-height: 100dvh; padding: 30px; }
+    .login-brand-mobile { display: flex; margin-bottom: 48px; }
+    .guest-theme { top: 20px; right: 20px; }
+}

@@ -1,0 +1,25 @@
+@model Mailbox.ViewModels.PagerModel
+@using Microsoft.AspNetCore.WebUtilities
+@{
+    var current = Context.Request.Query.ToDictionary(
+        pair => pair.Key, pair => (string?)pair.Value.ToString());
+    Func<int, string> pageUrl = targetPage =>
+    {
+        var query = new Dictionary<string, string?>(current)
+        {
+            [Model.PageParameter] = targetPage.ToString()
+        };
+        var url = QueryHelpers.AddQueryString(Context.Request.Path.Value ?? "/", query);
+        return string.IsNullOrWhiteSpace(Model.Anchor) ? url : url + "#" + Model.Anchor;
+    };
+}
+@if (Model.TotalPages > 1)
+{
+    <nav class="pagination" aria-label="Phân trang">
+        <span>Trang @Model.Page / @Model.TotalPages · @Model.TotalCount mục</span>
+        <div class="pagination-actions">
+            @if (Model.Page > 1) { <a class="subtle-button" href="@pageUrl(Model.Page - 1)">← Trang trước</a> }
+            @if (Model.Page < Model.TotalPages) { <a class="subtle-button" href="@pageUrl(Model.Page + 1)">Trang sau →</a> }
+        </div>
+    </nav>
+}

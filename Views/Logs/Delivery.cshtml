@@ -1,0 +1,61 @@
+@model Mailbox.ViewModels.DeliveryDetailModel
+@{
+    ViewData["Title"] = "Webhook chi tiết";
+    var delivery = Model.Delivery;
+    var statusText = delivery.Status switch
+    {
+        "delivered" => "Đã gửi",
+        "failed" => "Thất bại",
+        "cancelled" => "Đã hủy",
+        _ => "Đang chờ"
+    };
+}
+<div class="page-heading">
+    <div><div class="eyebrow">WEBHOOK / @delivery.EventId</div><h1>Lần gửi webhook</h1><p>URL ban đầu: @delivery.SenderEmail → @delivery.WebhookUrl</p></div>
+    <a class="subtle-button" asp-action="Index">← Tất cả log</a>
+</div>
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-error" role="alert">@error</div> }
+<div class="stat-grid">
+    <div class="stat"><span>TRẠNG THÁI</span><strong class="stat-word">@statusText</strong></div>
+    <div class="stat"><span>TỔNG LẦN THỬ</span><strong>@delivery.AttemptCount</strong></div>
+    <div class="stat"><span>HTTP CUỐI</span><strong>@(delivery.LastStatusCode?.ToString() ?? "—")</strong></div>
+    <div class="stat"><span>TẠO LÚC</span><strong class="stat-word">@delivery.CreatedAtUtc.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</strong></div>
+</div>
+@if (delivery.EmailMessage is not null) { <p><a class="subtle-button" asp-action="Email" asp-route-id="@delivery.EmailMessage.Id">Xem email gốc ↗</a></p> }
+@if (delivery.Rule is not null && (delivery.Status is "failed" or "pending" or "cancelled"))
+{
+    <p class="retry-note">URL cho lần thử tiếp theo: <code>@delivery.Rule.WebhookUrl</code>. URL ban đầu và URL đã gọi ở từng lần thử cũ vẫn được giữ trong log.</p>
+}
+@if ((delivery.Status is "failed" or "cancelled") && delivery.Rule is not null)
+{
+    <form class="delivery-action" asp-controller="Rules" asp-action="Retry" asp-route-id="@delivery.Id" method="post">@Html.AntiForgeryToken()<button class="button secondary" type="submit">@(delivery.Status == "cancelled" ? "Tiếp tục gửi" : "Thử gửi lại")</button></form>
+}
+@if (delivery.Status == "pending")
+{
+    <form class="delivery-action" asp-controller="Rules" asp-action="CancelDelivery" asp-route-id="@delivery.Id" method="post">@Html.AntiForgeryToken()<button class="subtle-button danger" type="submit">Hủy lần gửi</button></form>
+}
+<section class="panel section-panel"><div class="panel-kicker">REQUEST</div><h2>Payload JSON</h2><pre class="log-pre">@delivery.PayloadJson</pre></section>
+<section id="attempts" class="panel section-panel">
+    <div class="panel-kicker">ATTEMPTS</div><h2>Từng lần thử gửi <span class="count">@Model.TotalAttempts</span></h2>
+    <form method="get" class="filter-bar" aria-label="Sắp xếp lần thử"><select name="sort" aria-label="Sắp xếp thời gian"><option value="newest" selected="@(Model.Sort == "newest")">Mới nhất trước</option><option value="oldest" selected="@(Model.Sort == "oldest")">Cũ nhất trước</option></select><button class="button secondary" type="submit">Áp dụng</button></form>
+    @if (Model.Attempts.Count == 0) { <div class="empty-state">Chưa có lần thử gửi.</div> }
+    else {
+    <div class="table-wrap"><table>
+        <thead><tr><th>#</th><th>BẮT ĐẦU</th><th>URL ĐÍCH</th><th>THỜI GIAN</th><th>HTTP</th><th>LỖI / RESPONSE</th></tr></thead>
+        <tbody>
+        @foreach (var attempt in Model.Attempts)
+        {
+            <tr>
+                <td>@attempt.Number</td>
+                <td>@attempt.StartedAtUtc.ToLocalTime().ToString("HH:mm:ss dd/MM/yyyy")</td>
+                <td><code class="attempt-url">@attempt.RequestUrl</code></td>
+                <td>@attempt.DurationMs ms</td>
+                <td>@(attempt.HttpStatusCode?.ToString() ?? "—")</td>
+                <td><strong>@attempt.ErrorType</strong><small>@attempt.ErrorMessage</small><details><summary>Response</summary><pre class="log-pre">@attempt.ResponseBodySnippet</pre><pre class="log-pre">@attempt.ResponseHeadersJson</pre></details></td>
+            </tr>
+        }
+        </tbody>
+    </table></div> }
+    <partial name="_Pager" model="@(new Mailbox.ViewModels.PagerModel { Page = Model.Page, TotalCount = Model.TotalAttempts, Anchor = "attempts" })" />
+</section>

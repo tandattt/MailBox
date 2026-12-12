@@ -1,0 +1,20 @@
+<?php
+// public/api/mail.php
+$secret = getenv('MAILBOX_SIGNING_SECRET');
+if (!$secret) { http_response_code(500); exit; }
+$raw = file_get_contents('php://input');
+$timestamp = $_SERVER['HTTP_X_MAILBOX_TIMESTAMP'] ?? '';
+$signature = $_SERVER['HTTP_X_MAILBOX_SIGNATURE'] ?? '';
+if (!ctype_digit($timestamp) || abs(time() - (int)$timestamp) > 300) {
+    http_response_code(401); exit;
+}
+$expected = 'sha256=' . hash_hmac('sha256', $timestamp . '.' . $raw, $secret);
+if (!hash_equals($expected, $signature)) {
+    http_response_code(401); exit;
+}
+$mail = json_decode($raw, true);
+if (!is_array($mail)) { http_response_code(400); exit; }
+error_log(($mail['from'] ?? '') . ': ' . ($mail['subject'] ?? ''));
+$text = $mail['bodyText'] ?? '';
+// TODO: extract fields from $text.
+http_response_code(204);

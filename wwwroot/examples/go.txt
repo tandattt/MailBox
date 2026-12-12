@@ -1,0 +1,43 @@
+// Go — standard library
+package main
+
+import (
+  "crypto/hmac"
+  "crypto/sha256"
+  "encoding/hex"
+  "encoding/json"
+  "fmt"
+  "io"
+  "net/http"
+  "os"
+  "strconv"
+  "time"
+)
+
+func main() {
+  secret := os.Getenv("MAILBOX_SIGNING_SECRET")
+  if secret == "" { panic("Set MAILBOX_SIGNING_SECRET") }
+  http.HandleFunc("/api/mail", func(w http.ResponseWriter, r *http.Request) {
+    if r.Method != http.MethodPost { w.WriteHeader(405); return }
+    raw, err := io.ReadAll(r.Body)
+    if err != nil { w.WriteHeader(400); return }
+    timestamp := r.Header.Get("X-Mailbox-Timestamp")
+    unix, err := strconv.ParseInt(timestamp, 10, 64)
+    if err != nil || time.Now().Unix()-unix > 300 || unix-time.Now().Unix() > 300 {
+      w.WriteHeader(401); return
+    }
+    mac := hmac.New(sha256.New, []byte(secret))
+    mac.Write([]byte(timestamp + "."))
+    mac.Write(raw)
+    expected := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+    if !hmac.Equal([]byte(expected), []byte(r.Header.Get("X-Mailbox-Signature"))) {
+      w.WriteHeader(401); return
+    }
+    var mail map[string]any
+    if json.Unmarshal(raw, &mail) != nil { w.WriteHeader(400); return }
+    fmt.Println(mail["from"], mail["subject"], mail["bodyText"])
+    // TODO: extract fields from mail["bodyText"].
+    w.WriteHeader(204)
+  })
+  http.ListenAndServe(":3000", nil)
+}

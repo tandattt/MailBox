@@ -1,0 +1,27 @@
+@{ ViewData["Title"] = "Đăng nhập"; }
+<div class="login-shell">
+    <aside class="login-intro">
+        <a class="brand" asp-controller="Home" asp-action="Index"><span class="brand-icon" aria-hidden="true">M</span>mailbox<small>/ mail workspace</small></a>
+        <div class="login-story"><div class="eyebrow">KHÔNG GIAN EMAIL CỦA BẠN</div><h1>Email của bạn.<br>Dữ liệu của bạn.</h1><p>Theo dõi Gmail, chọn người gửi và chuyển nội dung thư tới ứng dụng của bạn.</p><div class="mail-art" aria-hidden="true"><div class="art-sheet">M</div><div class="art-sheet">M</div><div class="art-sheet">M</div></div></div>
+        <small>Mailbox / Private email automation</small>
+    </aside>
+    <div class="login-form-wrap">
+        <section class="login-card">
+            <div class="login-brand-mobile brand"><span class="brand-icon" aria-hidden="true">M</span>mailbox</div>
+            <div class="card-kicker">KHÔNG GIAN QUẢN TRỊ</div>
+            <h2>Chào mừng trở lại.</h2>
+            <p>Đăng nhập để quản lý hộp thư và webhook.</p>
+            @if (ViewBag.Configured != true) { <div class="alert alert-error" role="alert">Chưa có tài khoản admin. Xem README để thiết lập.</div> }
+            @if (ViewBag.Error is string error) { <div class="alert alert-error" role="alert">@error</div> }
+            <form method="post" action="/login@(string.IsNullOrWhiteSpace(ViewBag.ReturnUrl as string) ? "" : "?returnUrl=" + Uri.EscapeDataString((string)ViewBag.ReturnUrl))">
+                @Html.AntiForgeryToken()
+                <label for="username">Tài khoản</label>
+                <input id="username" name="Username" autocomplete="username" value="admin" required autofocus />
+                <label for="password">Mật khẩu</label>
+                <input id="password" name="Password" type="password" autocomplete="current-password" required />
+                <button class="button primary full" type="submit">Vào không gian làm việc <span aria-hidden="true">→</span></button>
+            </form>
+            <div class="login-foot">Sau 3 lần sai, tài khoản bị khóa tạm thời. Thời gian khóa tăng dần.</div>
+        </section>
+    </div>
+</div>
